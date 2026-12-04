@@ -93,18 +93,10 @@
     return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   }
 
-  const CODE_WORDS = ["OPENAI", "CLOUD", "GOOGLE", "GITHUB", "DOUBAO", "PYTHON",
-                      "MOBILE", "SERVER", "WINDOW", "SYSTEM", "PUBLIC", "MASTER", "SECRET"];
-
-  /** 校验一枚码是否符合本站收录规则；返回错误文案，合法则返回 "" */
+  /** 校验一枚码是否符合本站收录规则（只校验长度为 6 位）；返回错误文案，合法则返回 "" */
   function codeProblem(norm) {
-    const c = normalizeCode(norm);
+    const c = normalizeCode(String(norm || "").trim());
     if (c.length !== 6) return "邀请码必须是 6 位，你填的是 " + c.length + " 位";
-    if (!/[A-Z]/.test(c) || !/[0-9]/.test(c)) return "邀请码必须字母和数字都有；纯字母、纯数字的码本站不收";
-    if (/[A-Z]{3}/.test(c)) return "邀请码里不能有 3 个字母连在一起（像乱填的），本站不收";
-    if (/[0-9]{3}/.test(c)) return "邀请码里不能有 3 个数字连在一起（像乱填的），本站不收";
-    if (CODE_WORDS.indexOf(c) >= 0) return "这看着是英文单词，不是邀请码，本站不收";
-    if (/(91|78|13|27)/.test(c)) return "邀请码里带了不合适的数字（91 / 78 / 13 / 27），本站不收";
     return "";
   }
 
