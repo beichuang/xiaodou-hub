@@ -349,7 +349,7 @@ as $$
   select ((now() at time zone 'UTC') + interval '8 hours')::date;
 $$;
 
--- 收录规则集中在一处：返回不收的理由，合格返回 null。
+-- 收录规则集中在一处：只校验长度为 6 位（先去掉两端空格）。返回不收的理由，合格返回 null。
 -- 发布时用它拦，后台「清理不合规」也用它判定，两边口径不会跑偏。
 create or replace function public.hub_code_problem(p_code text)
 returns text
@@ -357,16 +357,10 @@ language sql
 immutable
 set search_path = public, pg_temp
 as $$
-  with c as (select upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g')) as n)
+  with c as (select upper(regexp_replace(btrim(coalesce(p_code, '')), '[^A-Za-z0-9]', '', 'g')) as n)
   select case
     when n is null or n = ''           then '邀请码是空的'
     when length(n) <> 6                then '邀请码必须是 6 位，这个是 ' || length(n) || ' 位'
-    when n !~ '[A-Z]' or n !~ '[0-9]'  then '邀请码必须字母和数字都有'
-    when n ~ '[A-Z]{3}'                then '邀请码里有 3 个字母连在一起'
-    when n ~ '[0-9]{3}'                then '邀请码里有 3 个数字连在一起'
-    when n = any (array['OPENAI','CLOUD','GOOGLE','GITHUB','DOUBAO','PYTHON','MOBILE','SERVER','WINDOW','SYSTEM','PUBLIC','MASTER','SECRET'])
-                                       then '这看着是英文单词'
-    when n ~ '(91|78|13|27)'           then '邀请码里带了 91 / 78 / 13 / 27'
     else null
   end
   from c;
@@ -658,7 +652,7 @@ $$;
 
 -- 搜索不会泄露：搜的是 code_norm，但返回的还是遮罩卡；命中即为"有这么个码"。
 
--- 收录规则集中在一处：返回不收的理由，合格返回 null。
+-- 收录规则集中在一处：只校验长度为 6 位（先去掉两端空格）。返回不收的理由，合格返回 null。
 -- 发布时用它拦，后台「清理不合规」也用它判定，两边口径不会跑偏。
 -- 拒收：写一条 reject_log（只留 7 天），再把「为什么没收」返回给前端
 create or replace function public.hub_reject(
@@ -714,11 +708,11 @@ begin
     v_hint := '（这次不算回填，限制还没解除，得重新放一个有效的邀请码）';
   end if;
 
-  -- ---- 格式校验：专收小豆 6 位「字母+数字」码，乱七八糟的一律不收（拒收都进日志）----
+  -- ---- 格式校验：只校验长度为 6 位（拒收都进日志）----
   v_problem := public.hub_code_problem(v_norm);
   if v_problem is not null then
     return public.hub_reject(v_norm, v_visitor,
-      '本站不收这个码：' || v_problem || '。规矩是 6 位、字母数字都有、不能 3 个连在一起、不带 91/78/13/27', v_hint);
+      '本站不收这个码：' || v_problem || '。规矩是长度为 6 位', v_hint);
   end if;
   if v_spots < 1 or v_spots > 30 then
     return public.hub_reject(v_norm, v_visitor, '剩余次数必须是 1–30 的整数', v_hint);
